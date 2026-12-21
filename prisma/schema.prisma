@@ -1,0 +1,133 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  nome      String
+  email     String   @unique
+  senhaHash String
+  papel     String
+  ativo     Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  solicitadas Diaria[]  @relation("Solicitante")
+  criadas     Diaria[]  @relation("Criador")
+  pagas       Diaria[]  @relation("Pagador")
+  overrides   Diaria[]  @relation("Override")
+  anexos      Anexo[]
+  auditorias  AuditLog[]
+}
+
+model Pessoa {
+  id        String   @id @default(cuid())
+  nome      String
+  cpf       String?  @unique
+  banco     String   @default("")
+  chavePix  String   @default("")
+  telefone  String?
+  tipo      String
+  ativo     Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  diarias   Diaria[] @relation("Diarista")
+  ausencias Diaria[] @relation("Ausente")
+}
+
+model Diaria {
+  id                     String    @id @default(cuid())
+  dataInicial            String
+  dataFinal              String
+  quantidade             Int
+  valorDiaCentavos       Int
+  totalCentavos          Int
+  totalJustificativa     String?
+  solicitanteId          String
+  solicitante            User      @relation("Solicitante", fields: [solicitanteId], references: [id])
+  posto                  String
+  motivo                 String
+  exigeAtestado          Boolean   @default(false)
+  nomeAusente            String?
+  ausenteId              String?
+  ausente                Pessoa?   @relation("Ausente", fields: [ausenteId], references: [id])
+  funcao                 String
+  pessoaId               String
+  pessoa                 Pessoa    @relation("Diarista", fields: [pessoaId], references: [id])
+  status                 String
+  dataPagamento          String?
+  pagoPorId              String?
+  pagoPor                User?     @relation("Pagador", fields: [pagoPorId], references: [id])
+  pagoEm                 DateTime?
+  atestadoValidade       String
+  atestadoNotas          String?
+  overrideJustificativa  String?
+  overridePorId          String?
+  overridePor            User?     @relation("Override", fields: [overridePorId], references: [id])
+  overrideEm             DateTime?
+  observacao             String?
+  criadoPorId            String
+  criadoPor              User      @relation("Criador", fields: [criadoPorId], references: [id])
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+  dias                   DiariaDia[]
+  anexos                 Anexo[]
+
+  @@index([status])
+  @@index([dataInicial])
+  @@index([dataFinal])
+  @@index([pessoaId])
+  @@index([solicitanteId])
+  @@index([posto])
+  @@index([exigeAtestado])
+}
+
+model DiariaDia {
+  id       String @id @default(cuid())
+  diariaId String
+  diaria   Diaria @relation(fields: [diariaId], references: [id], onDelete: Cascade)
+  data     String
+
+  @@unique([diariaId, data])
+  @@index([data])
+}
+
+model Anexo {
+  id           String   @id @default(cuid())
+  diariaId     String
+  diaria       Diaria   @relation(fields: [diariaId], references: [id], onDelete: Cascade)
+  nomeOriginal String
+  arquivo      String
+  mimeType     String
+  tamanho      Int
+  conteudo     Bytes?
+  enviadoPorId String
+  enviadoPor   User     @relation(fields: [enviadoPorId], references: [id])
+  createdAt    DateTime @default(now())
+}
+
+model Config {
+  chave String @id
+  valor String
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id])
+  acao       String
+  entidade   String
+  entidadeId String?
+  detalhes   String
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entidade, entidadeId])
+  @@index([actorId])
+}
