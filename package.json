@@ -9,15 +9,18 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:generate": "node scripts/preparar-build.mjs",
+    "db:generate": "node scripts/preparar-client.mjs",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "node scripts/migrar.mjs",
     "db:seed": "node scripts/rodar-seed.mjs",
     "db:reset": "prisma migrate reset --force",
-    "postinstall": "node scripts/preparar-build.mjs"
+    "postinstall": "node scripts/preparar-client.mjs"
   },
   "prisma": {
     "seed": "node scripts/rodar-seed.mjs"
+  },
+  "engines": {
+    "node": "22.x"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

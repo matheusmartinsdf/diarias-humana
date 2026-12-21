@@ -48,9 +48,17 @@ export function provedorBanco(url = process.env.DATABASE_URL ?? "") {
   return "sqlite";
 }
 
+export function garantirUrlDireta() {
+  if (!process.env.DIRECT_URL && process.env.DATABASE_URL) {
+    process.env.DIRECT_URL = process.env.DATABASE_URL;
+  }
+}
+
 export function sincronizarSchemaPostgres() {
   const origem = fs.readFileSync(path.resolve(process.cwd(), "prisma/schema.prisma"), "utf8");
-  const destino = origem.replace('provider = "sqlite"', 'provider = "postgresql"');
+  const destino = origem
+    .replace('provider = "sqlite"', 'provider = "postgresql"')
+    .replace('url      = env("DATABASE_URL")', 'url       = env("DATABASE_URL")\n  directUrl = env("DIRECT_URL")');
   const pasta = path.resolve(process.cwd(), "prisma/postgres");
   fs.mkdirSync(pasta, { recursive: true });
   fs.writeFileSync(path.join(pasta, "schema.prisma"), destino);
@@ -58,6 +66,7 @@ export function sincronizarSchemaPostgres() {
 
 export function schemaAtivo() {
   if (provedorBanco() === "postgresql") {
+    garantirUrlDireta();
     sincronizarSchemaPostgres();
     return "prisma/postgres/schema.prisma";
   }

@@ -57,14 +57,9 @@ async function recuperarAnexos() {
 }
 
 async function main() {
-  const segredo = await garantirSegredo();
+  await garantirSegredo();
   await garantirContas();
   await recuperarAnexos();
-  if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 16) {
-    const destino = path.resolve(process.cwd(), "data", "session-secret");
-    await fs.mkdir(path.dirname(destino), { recursive: true });
-    await fs.writeFile(destino, segredo, { mode: 0o600 });
-  }
 }
 
 main()

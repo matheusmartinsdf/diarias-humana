@@ -57,7 +57,11 @@ npm run dev
 
 Abra [http://localhost:3000](http://localhost:3000).
 
-Para produção:
+Para a Vercel com Neon Postgres, conecte o repositório e defina `DATABASE_URL` com a URL do Neon. `DIRECT_URL` é opcional: se faltar, o build usa a própria `DATABASE_URL`. `SESSION_SECRET` também é opcional; sem ela, o build grava o segredo na tabela `Config` e o runtime lê de lá. O `npm run build` gera o client do Postgres, aplica `prisma migrate deploy` e cria as contas do grupo só se o banco ainda não tiver usuários. A Vercel não executa `npm start`.
+
+Os anexos ficam em `Anexo.conteudo`. Na Vercel e no Postgres o sistema não grava em `data/uploads`.
+
+Para um servidor Node comum:
 
 ```bash
 npm install
@@ -65,7 +69,7 @@ npm run build
 npm start
 ```
 
-`npm start` aplica as migrações, cria as contas do grupo se o banco estiver vazio e sobe o servidor em `0.0.0.0` na porta `PORT` (padrão 3000). O `.env` não vai para o ambiente publicado: `DATABASE_URL` e, se quiser um valor fixo, `SESSION_SECRET` precisam estar nas variáveis do ambiente. Sem `SESSION_SECRET`, o sistema grava um segredo no próprio banco e reutiliza nas próximas partidas.
+`npm start` aplica as migrações, cria as contas do grupo se o banco estiver vazio e sobe o servidor em `0.0.0.0` na porta `PORT` (padrão 3000).
 
 `npm run db:deploy` aplica as migrações já versionadas. Em desenvolvimento, `npm run db:migrate` (`prisma migrate dev`) cria migrações novas.
 
@@ -116,8 +120,9 @@ Os testes cobrem CPF, período e quantidade de dias, total em centavos, rateio p
 | Variável | Função |
 | --- | --- |
 | `DATABASE_URL` | SQLite (`file:./dev.db`, relativo à pasta `prisma/`) ou Postgres (`postgresql://...`). Sem valor, o start usa `data/humana.db`. |
-| `SESSION_SECRET` | Segredo do cookie de sessão. Mínimo de 16 caracteres. Se faltar, o start grava um segredo no banco. |
-| `UPLOAD_DIR` | Cópia local dos atestados, relativa à raiz do projeto. Padrão: `data/uploads`. O conteúdo oficial fica no banco. |
+| `DIRECT_URL` | Conexão direta do Postgres para as migrações. Se faltar, usa `DATABASE_URL`. |
+| `SESSION_SECRET` | Segredo do cookie de sessão. Mínimo de 16 caracteres. Se faltar, o runtime lê o valor gravado em `Config`. |
+| `UPLOAD_DIR` | Cópia local opcional dos atestados, só no SQLite com disco gravável. O conteúdo oficial fica no banco. |
 | `PORT` | Porta do `npm start`. Padrão: `3000`. |
 
 ## Fluxo

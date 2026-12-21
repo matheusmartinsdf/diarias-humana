@@ -1,5 +1,4 @@
 import { spawn, spawnSync } from "node:child_process";
-import fs from "node:fs";
 import path from "node:path";
 import { carregarEnv, garantirDatabaseUrl, schemaAtivo } from "./carregar-env.mjs";
 import { rodarPrisma } from "./prisma-cli.mjs";
@@ -17,10 +16,6 @@ const preparo = spawnSync(process.execPath, [tsx, "scripts/preparar-dados.ts"], 
 });
 if (preparo.status !== 0) {
   process.exit(preparo.status ?? 1);
-}
-if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 16) {
-  const arquivoSegredo = path.resolve(process.cwd(), "data", "session-secret");
-  process.env.SESSION_SECRET = fs.readFileSync(arquivoSegredo, "utf8").trim();
 }
 
 const porta = process.env.PORT || "3000";

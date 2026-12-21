@@ -8,13 +8,27 @@ export function diretorioUploads(): string {
   return path.resolve(/*turbopackIgnore: true*/ process.cwd(), relativo);
 }
 
+function bancoPostgres(): boolean {
+  const url = process.env.DATABASE_URL ?? "";
+  return url.startsWith("postgres://") || url.startsWith("postgresql://");
+}
+
+function pularDisco(): boolean {
+  return Boolean(process.env.VERCEL) || bancoPostgres();
+}
+
 export async function salvarUpload(buffer: Buffer, mime: string): Promise<string> {
   const extensao = extensaoDoMime(mime);
   if (!extensao) throw new Error("Tipo de arquivo inválido");
   const arquivo = `${randomUUID()}${extensao}`;
-  const diretorio = diretorioUploads();
-  await fs.mkdir(diretorio, { recursive: true });
-  await fs.writeFile(path.join(/*turbopackIgnore: true*/ diretorio, arquivo), buffer);
+  if (pularDisco()) return arquivo;
+  try {
+    const diretorio = diretorioUploads();
+    await fs.mkdir(diretorio, { recursive: true });
+    await fs.writeFile(path.join(/*turbopackIgnore: true*/ diretorio, arquivo), buffer);
+  } catch {
+    // O conteúdo oficial fica em Anexo.conteudo. Disco somente leitura não impede o lançamento.
+  }
   return arquivo;
 }
 
@@ -30,6 +44,6 @@ export async function removerUpload(arquivo: string) {
   try {
     await fs.unlink(caminhoAnexo(arquivo));
   } catch {
-    // Arquivo já ausente.
+    // Arquivo já ausente ou disco sem permissão de escrita.
   }
 }

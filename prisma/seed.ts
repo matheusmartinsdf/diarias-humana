@@ -1,4 +1,3 @@
-import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
@@ -52,11 +51,13 @@ const CPFS = {
   sueli: "10000000876",
 };
 
-function escreverPdf(destino: string) {
-  return new Promise<void>((resolve, reject) => {
+function escreverPdf() {
+  return new Promise<Buffer>((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margin: 56 });
-    const saida = createWriteStream(destino);
-    doc.pipe(saida);
+    const pedacos: Buffer[] = [];
+    doc.on("data", (pedaco: Buffer) => pedacos.push(pedaco));
+    doc.on("end", () => resolve(Buffer.concat(pedacos)));
+    doc.on("error", reject);
     doc.fontSize(22).fillColor("#0e4b3c").text("Atestado médico");
     doc.moveDown(0.4);
     doc.fontSize(12).fillColor("#1c2430").text("Documento fictício para demonstração do sistema de diárias da Humana.");
@@ -65,9 +66,16 @@ function escreverPdf(destino: string) {
     doc.text("Afastamento: 2 dias");
     doc.text("Este arquivo não tem validade clínica e não identifica pessoa real.");
     doc.end();
-    saida.on("finish", () => resolve());
-    saida.on("error", reject);
   });
+}
+
+async function copiarSePossivel(nome: string, conteudo: Buffer) {
+  try {
+    await fs.mkdir(uploads, { recursive: true });
+    await fs.writeFile(path.join(uploads, nome), conteudo);
+  } catch {
+    // A demonstração guarda os bytes no banco mesmo sem disco gravável.
+  }
 }
 
 async function main() {
@@ -78,18 +86,23 @@ async function main() {
   await prisma.pessoa.deleteMany();
   await prisma.user.deleteMany();
 
-  await fs.mkdir(uploads, { recursive: true });
-  for (const nome of await fs.readdir(uploads)) {
-    if (nome === ".gitkeep") continue;
-    await fs.rm(path.join(uploads, nome), { force: true });
+  try {
+    await fs.mkdir(uploads, { recursive: true });
+    for (const nome of await fs.readdir(uploads)) {
+      if (nome === ".gitkeep") continue;
+      await fs.rm(path.join(uploads, nome), { force: true });
+    }
+  } catch {
+    // Sem pasta gravável, os anexos seguem só no banco.
   }
 
   const png = desenharAtestadoPng();
   const pngNome = "atestado-patricia.png";
   const pdfNome = "atestado-roberto.pdf";
-  await fs.writeFile(path.join(uploads, pngNome), png);
-  await escreverPdf(path.join(uploads, pdfNome));
-  const pdfTamanho = (await fs.stat(path.join(uploads, pdfNome))).size;
+  const pdf = await escreverPdf();
+  await copiarSePossivel(pngNome, png);
+  await copiarSePossivel(pdfNome, pdf);
+  const pdfTamanho = pdf.length;
 
   const senhaHash = await bcrypt.hash(SENHA_DEMO, 10);
   const usuarios = new Map<string, { id: string }>();
@@ -156,7 +169,7 @@ async function main() {
     notas?: string;
     observacao?: string;
     override?: string;
-    anexo?: { arquivo: string; mime: string; nome: string; tamanho: number; por: string };
+    anexo?: { arquivo: string; mime: string; nome: string; tamanho: number; por: string; conteudo: Buffer };
   }) {
     const fim = entrada.fim ?? entrada.inicio;
     const datas: string[] = [];
@@ -226,7 +239,6 @@ async function main() {
       });
     }
     if (entrada.anexo) {
-      const conteudo = await fs.readFile(path.join(uploads, entrada.anexo.arquivo));
       await prisma.anexo.create({
         data: {
           diariaId: criada.id,
@@ -234,7 +246,7 @@ async function main() {
           mimeType: entrada.anexo.mime,
           nomeOriginal: entrada.anexo.nome,
           tamanho: entrada.anexo.tamanho,
-          conteudo,
+          conteudo: new Uint8Array(entrada.anexo.conteudo),
           enviadoPorId: id(entrada.anexo.por),
         },
       });
@@ -324,7 +336,7 @@ async function main() {
     ausente: pessoas.carlos,
     validade: "VALIDO",
     notas: "Atestado legível na demonstração. Conferido por Eliane.",
-    anexo: { arquivo: pdfNome, mime: "application/pdf", nome: "atestado-carlos.pdf", tamanho: pdfTamanho, por: "eliane@humana.demo" },
+    anexo: { arquivo: pdfNome, mime: "application/pdf", nome: "atestado-carlos.pdf", tamanho: pdfTamanho, por: "eliane@humana.demo", conteudo: pdf },
   });
   await lancar({
     pessoa: pessoas.patricia,
@@ -338,7 +350,7 @@ async function main() {
     ausente: pessoas.fernanda,
     validade: "PENDENTE",
     observacao: "Pedido do Daniel no WhatsApp. A Eliane lançou; a foto ainda aguarda a conferência do atestado.",
-    anexo: { arquivo: pngNome, mime: "image/png", nome: "foto-atestado-fernanda.png", tamanho: png.length, por: "eliane@humana.demo" },
+    anexo: { arquivo: pngNome, mime: "image/png", nome: "foto-atestado-fernanda.png", tamanho: png.length, por: "eliane@humana.demo", conteudo: png },
   });
   await lancar({
     pessoa: pessoas.joao,

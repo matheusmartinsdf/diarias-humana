@@ -6,11 +6,11 @@ const DURACAO_MS = 7 * 24 * 60 * 60 * 1000;
 
 export async function lerSessaoAtual(): Promise<PayloadSessao | null> {
   const jar = await cookies();
-  return lerSessao(jar.get(COOKIE_SESSAO)?.value, segredoSessao());
+  return lerSessao(jar.get(COOKIE_SESSAO)?.value, await segredoSessao());
 }
 
 export async function gravarSessao(usuarioId: string) {
-  const token = await assinarSessao({ uid: usuarioId, exp: Date.now() + DURACAO_MS }, segredoSessao());
+  const token = await assinarSessao({ uid: usuarioId, exp: Date.now() + DURACAO_MS }, await segredoSessao());
   const jar = await cookies();
   jar.set(COOKIE_SESSAO, token, {
     httpOnly: true,
